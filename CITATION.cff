@@ -15,8 +15,8 @@ contact:
     email: "jessicabernal@hub-terra.es"
     orcid: "https://orcid.org/0000-0003-2800-7733"
 
-version: "1.0.0"
-doi: "10.5281/zenodo.22833451"
+version: "1.1.0"
+doi: "10.5281/zenodo.25391560"
 repository-code: "https://github.com/JBernal7/roadside-plant-invasion-abm"
 license: "MIT"
 

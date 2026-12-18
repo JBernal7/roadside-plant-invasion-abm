@@ -1325,6 +1325,75 @@ to go
   if (not calibration-mode?) and (ticks >= 30) [ stop ]
 
 end
+
+;; December 2026: corrected verification. No ecological rules changed.
+;; Store trajectories locally across setup; export all individual scores.
+to verifyN-corrected [n base outfile]
+  if (not calibration-mode?) or management-enabled? [
+    error "Enable calibration mode and disable targeted management."
+  ]
+  if file-exists? outfile [
+    error "Output file already exists. Choose a new filename."
+  ]
+  let scores []
+  let run-series []
+  let i 0
+  while [i < n] [
+    random-seed (base + i)
+    setup
+    if (count turtles != 276) or
+       (count turtles with [age = 3] != 276) or
+       (count patches with [in-survey?] != 262) or
+       (first sim_cells_by_year_10m != 64) [
+      error "Unexpected initial configuration."
+    ]
+    repeat 16 [go]
+    if length sim_cells_by_year_10m != 17 [
+      error "Unexpected trajectory length."
+    ]
+    set scores lput objective_inmask_delta scores
+    set run-series lput sim_cells_by_year_10m run-series
+    set i i + 1
+    show (word "Completed replicate " i
+      " of " n
+      " | seed=" (base + i - 1)
+      " | score=" last scores)
+  ]
+  set series_runs run-series
+  file-close-all
+  file-open outfile
+  file-print "seed,score,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023"
+  foreach (range n) [j ->
+    file-print (csv:to-row
+      (sentence
+        (list (base + j) (item j scores))
+        (sublist (item j run-series) 0 16)))
+  ]
+  file-close
+  show (word "Replicates stored=" length series_runs)
+  show (word "NRMSE median=" median scores
+             " | IQR=" (iqr scores))
+end
+
+;; One-command definitive verification, using the archived slider values.
+to run-verification-50
+  set calibration-mode? true
+  set management-enabled? false
+  if (file-exists? "T3_verification_50runs_raw.csv") or (file-exists? "T3_verification_50runs_summary.csv") [
+    error "Output already exists; archive or rename it before repeating."
+  ]
+  if abs (dispersal_radius_m - 400.0) > 0.0000000001 [ error "Unexpected parameter: dispersal_radius_m" ]
+  if abs (kernel_decay - 0.0214626382848859) > 0.0000000001 [ error "Unexpected parameter: kernel_decay" ]
+  if abs (maturity-age-years - 4.0) > 0.0000000001 [ error "Unexpected parameter: maturity-age-years" ]
+  if abs (min-sup-for-reproduction - 236.706340123598) > 0.0000000001 [ error "Unexpected parameter: min-sup-for-reproduction" ]
+  if abs (a - 0.358327611200122) > 0.0000000001 [ error "Unexpected parameter: a" ]
+  if abs (b_minus_a - 0.997399862668803) > 0.0000000001 [ error "Unexpected parameter: b_minus_a" ]
+  if abs (management_reset_size - 2.25505455100328) > 0.0000000001 [ error "Unexpected parameter: management_reset_size" ]
+  if abs (gamma-recovery - 3.79568169680323) > 0.0000000001 [ error "Unexpected parameter: gamma-recovery" ]
+  verifyN-corrected 50 12345 "T3_verification_50runs_raw.csv"
+  export-median-iqr "T3_verification_50runs_summary.csv"
+end
+
 @#$#@#$#@
 GRAPHICS-WINDOW
 228

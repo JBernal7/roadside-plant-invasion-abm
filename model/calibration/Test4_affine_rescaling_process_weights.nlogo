@@ -1032,6 +1032,81 @@ to verifyN [n base]  ;; n réplicas, semillas = base..base+n-1
              "  IQR=" (iqr scores))
 end
 
+
+;; Corrected stochastic verification
+;; Ecological rules and initialisation remain unchanged.
+;; Replicate trajectories are retained in a local list
+;; to prevent their loss during setup.
+
+to verifyN-corrected [n base outfile]
+
+  if (not calibration-mode?) or management-enabled? [
+    error "Enable calibration mode and disable targeted management."
+  ]
+
+  if file-exists? outfile [
+    error "Output file already exists. Choose a new filename."
+  ]
+
+  let scores []
+  let run-series []
+  let i 0
+
+  while [i < n] [
+
+    random-seed (base + i)
+    setup
+
+    if (count turtles != 276) or
+       (count turtles with [age = 3] != 276) or
+       (count patches with [in-survey?] != 262) or
+       (first sim_cells_by_year_10m != 64) [
+      error "Unexpected initial configuration."
+    ]
+
+    ;; Preserve the original verification execution.
+    repeat 16 [go]
+
+    if length sim_cells_by_year_10m != 17 [
+      error "Unexpected trajectory length."
+    ]
+
+    set scores lput objective_inmask_delta scores
+    set run-series lput sim_cells_by_year_10m run-series
+
+    set i i + 1
+
+    show (word "Completed replicate " i
+      " of " n
+      " | seed=" (base + i - 1)
+      " | score=" last scores)
+  ]
+
+  ;; Restore all trajectories after the final setup.
+  set series_runs run-series
+
+  ;; Export individual scores and annual trajectories.
+  file-close-all
+  file-open outfile
+
+  file-print "seed,score,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023"
+
+  foreach (range n) [j ->
+    file-print (csv:to-row
+      (sentence
+        (list (base + j) (item j scores))
+        (sublist (item j run-series) 0 16)))
+  ]
+
+  file-close
+
+  show (word "Replicates stored=" length series_runs)
+  show (word "NRMSE median=" median scores
+             " | IQR=" (iqr scores))
+
+end
+
+
 to-report iqr [lst]
   let s sort lst
   report (percentile s 0.75 - percentile s 0.25)
@@ -1350,7 +1425,7 @@ SWITCH
 372
 management-enabled?
 management-enabled?
-0
+1
 1
 -1000
 

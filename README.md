@@ -32,7 +32,7 @@ Download the associated Zenodo Dataset and place its `abm_prep/` directory at th
 
 The associated dataset DOI is:
 
-**[10.5281/zenodo.22833035](https://doi.org/10.5281/zenodo.22833035)**
+**[10.5281/zenodo.25391638](https://doi.org/10.5281/zenodo.25391638)**
 
 ## Calibration
 
@@ -40,7 +40,7 @@ Each calibration test comprised five independent BehaviorSearch searches. Each s
 
 Candidate fitness was defined as the median incremental normalised root-mean-square error (NRMSEΔ) across the seven stochastic replicates.
 
-Post-optimisation stochastic verification (`verifyN`) was executed directly in NetLogo for the best-performing parameterisation from each test. Verification outputs are archived in the associated Zenodo Dataset.
+Post-optimisation stochastic verification was executed directly in NetLogo for the best-performing parameterisation from each test, using 50 stochastic replicates with random seeds 12345–12394. Verification outputs, including individual simulation trajectories, objective scores and annual summary statistics, are archived in the associated Zenodo Dataset.
 
 For the final practical-identifiability analysis, the near-optimal ensemble was defined at candidate level as the top 5% of the 800 candidate parameterisations per test (`n = 40`), ranked by candidate-level median NRMSEΔ.
 
@@ -88,7 +88,7 @@ No Google Street View imagery is redistributed.
 
 The archived software release is available at:
 
-**[10.5281/zenodo.22833451](https://doi.org/10.5281/zenodo.22833451)**
+**[10.5281/zenodo.25391560](https://doi.org/10.5281/zenodo.25391560)**
 
 Citation metadata are provided in `CITATION.cff`.
 
