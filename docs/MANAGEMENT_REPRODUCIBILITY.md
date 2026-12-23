@@ -84,7 +84,7 @@ The public-release model refers to the biotic-resistance raster as
 
 The management experiment can be reproduced with:
 
-`scripts_final_analysis/run_management_scenarios.R`
+`r_workflows/run_management_scenarios.R`
 
 The script defines the 10-row scenario matrix, applies the common set of random
 seeds through `nlrx`, executes the NetLogo model, and validates the expected
@@ -99,7 +99,7 @@ software and runtime information is provided in
 
 The management rasters are post-processed with:
 
-`scripts_final_analysis/analyse_management_scenarios.R`
+`r_workflows/analyse_management_scenarios.R`
 
 For each raster, occupied cells are converted to binary occupancy and invasion
 clusters are identified using 8-neighbour connectivity. Two spatial metrics
@@ -116,4 +116,4 @@ The resulting replicate-level and scenario-level tables are archived as:
 
 The final plotting script used to generate Figure 6 is:
 
-`scripts_final_analysis/plot_management_scenarios.R`
+`r_workflows/plot_management_scenarios.R`

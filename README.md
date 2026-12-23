@@ -44,6 +44,8 @@ Post-optimisation stochastic verification was executed directly in NetLogo for t
 
 For the final practical-identifiability analysis, the near-optimal ensemble was defined at candidate level as the top 5% of the 800 candidate parameterisations per test (`n = 40`), ranked by candidate-level median NRMSEΔ.
 
+Candidate-level marginal diagnostics were calculated from the complete BehaviorSearch histories, including all calibrated parameters. Near-optimal parameter ranges and sensitivity diagnostics can be reproduced using the workflows provided in `r_workflows/`.
+
 ## Management scenarios
 
 All management scenarios reported in the manuscript were generated using the same NetLogo model implementation, with scenario-specific settings supplied programmatically from R through `nlrx`. The experiment comprised one baseline scenario and nine targeted-management scenarios.

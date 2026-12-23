@@ -54,6 +54,11 @@ library(stats)
 calibration_root <- "C:/Netlogo/Calibracion"
 output_dir <- "C:/Netlogo/Compilacion/Corrected_candidate_level"
 
+# Optional arguments: calibration input directory, output directory.
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) >= 1) calibration_root <- args[1]
+if (length(args) >= 2) output_dir <- args[2]
+
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(file.path(output_dir, "Figures_AppendixB"), recursive = TRUE, showWarnings = FALSE)
 
@@ -83,6 +88,13 @@ files <- list(
     "MySearchOutput.objectiveFunctionHistory.csv"
   )
 )
+
+# Also accept the distributed raw_behaviorsearch/Test1–Test4 layout.
+for (tt in names(files)) {
+  if (!file.exists(files[[tt]])) {
+    files[[tt]] <- file.path(calibration_root, tt, "MySearchOutput.objectiveFunctionHistory.csv")
+  }
+}
 
 missing_files <- unlist(files)[!file.exists(unlist(files))]
 if (length(missing_files) > 0) {
@@ -314,91 +326,68 @@ write_csv(tab_rescale, file.path(output_dir, "Table_B7_nearoptimal_rescale_param
 # 7) Main Figure 4 / Appendix Figure B6
 # -----------------------------------------------------------------------------
 
-selected_test <- "Test4"
-
+# Use separate numerical scales for each parameter; different units and
+# orders of magnitude should never be compared on the same axis.
 tab_sel <- tab_params %>%
-  filter(.test == selected_test) %>%
-  mutate(parameter = str_replace_all(parameter, "\\*", "")) %>%
-  mutate(group = case_when(
-    parameter %in% c("a", "b_minus_a", "r_weight_growth", "r_weight_estab") ~ "Biotic resistance",
-    parameter %in% c("dispersal_radius_m", "kernel_decay") ~ "Dispersal kernel",
-    parameter %in% c("maturity-age-years", "min-sup-for-reproduction") ~ "Reproduction thresholds",
-    parameter %in% c("management_reset_size", "gamma-recovery") ~ "Reset & recovery",
-    TRUE ~ NA_character_
-  )) %>%
-  filter(!is.na(group))
+  filter(.test == "Test4") %>%
+  mutate(parameter = str_replace_all(parameter, "\\*", ""),
+         parameter = str_replace_all(parameter, "-", "_"))
 
-order_list <- list(
-  "Biotic resistance" = c("r_weight_estab", "r_weight_growth", "b_minus_a", "a"),
-  "Dispersal kernel" = c("dispersal_radius_m", "kernel_decay"),
-  "Reproduction thresholds" = c("min-sup-for-reproduction", "maturity-age-years"),
-  "Reset & recovery" = c("management_reset_size", "gamma-recovery")
-)
+parameter_labels <- setNames(c("Resistance lower bound (a)", "Nominal rescaling width", "Growth resistance weight", "Establishment resistance weight", "Dispersal kernel decay (1/m)", "Maximum dispersal distance (m)", "Minimum reproductive age (years)", "Minimum reproductive surface (m²)", "Post-management recovery time (years)", "Post-management reset surface (m²)"),c("a", "b_minus_a", "r_weight_growth", "r_weight_estab", "kernel_decay", "dispersal_radius_m", "maturity_age_years", "min_sup_for_reproduction", "gamma_recovery", "management_reset_size"))
+group_names <- c("Biotic resistance", "Dispersal kernel", "Reproduction thresholds", "Reset and recovery")
+parameter_groups <- list(c("a", "b_minus_a", "r_weight_growth", "r_weight_estab"), c("kernel_decay", "dispersal_radius_m"), c("maturity_age_years", "min_sup_for_reproduction"), c("gamma_recovery", "management_reset_size"))
 
-make_panel <- function(df, g) {
-  df_g <- df %>%
-    filter(group == g) %>%
-    mutate(parameter = factor(parameter, levels = order_list[[g]]))
-
-  ggplot(df_g, aes(y = parameter, x = median, xmin = p05, xmax = p95)) +
-    geom_errorbarh(height = 0.18) +
-    geom_point(size = 2.5) +
-    labs(title = g, x = NULL, y = NULL) +
-    theme_bw() +
-    theme(
-      plot.title = element_text(size = 11, face = "bold"),
-      axis.text.y = element_text(size = 10)
-    )
+make_header <- function(g) {
+  ggplot() + annotate("text", x = 0, y = 0.5, label = g, hjust = 0,
+                     fontface = "bold", size = 4) + xlim(0, 1) + ylim(0, 1) +
+    theme_void() + theme(plot.margin = margin(0, 3, 0, 3))
 }
-
-p1 <- make_panel(tab_sel, "Biotic resistance") + scale_x_continuous()
-p2 <- make_panel(tab_sel, "Dispersal kernel") + scale_x_continuous()
-p3 <- make_panel(tab_sel, "Reproduction thresholds") + scale_x_continuous()
-p4 <- make_panel(tab_sel, "Reset & recovery") + scale_x_continuous()
-
-p_ranges <- (p1 / p2 / p3 / p4) +
-  plot_annotation(
-    title = "Near-optimal parameter ranges (top 5%): selected calibration model (Test 4)",
-    caption = "Points show medians; horizontal bars show 5th–95th percentiles within the near-optimal set."
-  ) &
-  theme(
-    plot.title = element_text(size = 14, face = "bold"),
-    plot.caption = element_text(size = 9),
-    axis.title.x = element_text(size = 11)
-  )
-
-p_ranges <- p_ranges &
-  labs(x = "Parameter value (median and 5th–95th percentiles within near-optimal set)")
-
-# Main manuscript Figure 4
-ggsave(
-  file.path(output_dir, "Fig_nearoptimal_Test4_parameter_ranges_PATCHWORK.png"),
-  p_ranges,
-  width = 7.6,
-  height = 9.0,
-  dpi = 300
-)
-ggsave(
-  file.path(output_dir, "Fig_nearoptimal_Test4_parameter_ranges_PATCHWORK.pdf"),
-  p_ranges,
-  width = 7.6,
-  height = 9.0
-)
-
-# Appendix Figure B6
-ggsave(
-  file.path(output_dir, "Figure_B6_nearoptimal_parameter_ranges_Test4.png"),
-  p_ranges,
-  width = 7.6,
-  height = 9.0,
-  dpi = 300
-)
-ggsave(
-  file.path(output_dir, "Figure_B6_nearoptimal_parameter_ranges_Test4.pdf"),
-  p_ranges,
-  width = 7.6,
-  height = 9.0
-)
+make_parameter_panel <- function(p) {
+  d <- tab_sel %>% filter(parameter == p)
+  stopifnot(nrow(d) == 1)
+  spread <- max(d$p95 - d$p05, abs(d$median) * 0.05, 1e-8)
+  ggplot(d, aes(y = 0, x = median, xmin = p05, xmax = p95)) +
+    geom_errorbarh(height = 0.18, linewidth = 0.6) +
+    geom_point(size = 2.5) +
+    scale_x_continuous(limits = c(max(0, d$p05 - 0.12 * spread),
+                                  d$p95 + 0.12 * spread), n.breaks = 4) +
+    scale_y_continuous(limits = c(-0.5, 0.5), breaks = NULL) +
+    labs(title = parameter_labels[[p]], x = NULL, y = NULL) +
+    theme_bw(base_size = 10) +
+    theme(plot.title = element_text(size = 10),
+          axis.text.y = element_blank(), axis.ticks.y = element_blank(),
+          panel.grid.major.y = element_blank(), panel.grid.minor = element_blank(),
+          plot.margin = margin(3, 8, 3, 3))
+}
+# Full-width headings and two independent panels per row.
+panels <- list()
+for (i in seq_along(parameter_groups)) {
+  panels <- c(panels, list(make_header(group_names[i])),
+              lapply(parameter_groups[[i]], make_parameter_panel))
+}
+design <- "AA
+BC
+DE
+FF
+GH
+II
+JK
+LL
+MN"
+p_ranges <- wrap_plots(panels, design = design,
+                       heights = c(.30, 1, 1, .30, 1, .30, 1, .30, 1)) +
+  plot_annotation(caption = "Points: medians; bars: 5th–95th percentiles (n = 40). Each parameter has its own numerical scale.",
+                  theme = theme(plot.caption = element_text(size = 9)))
+for (ext in c("png", "pdf")) {
+  for (stem in c("Fig_nearoptimal_Test4_parameter_ranges_PATCHWORK",
+                 "Figure_B6_nearoptimal_parameter_ranges_Test4")) {
+    ggsave(file.path(output_dir, paste0(stem, ".", ext)), p_ranges,
+           width = 8.3, height = 9, dpi = 300)
+  }
+  ggsave(file.path(output_dir, "Figures_AppendixB",
+                   paste0("Figure_B6_nearoptimal_parameter_ranges_Test4.", ext)),
+         p_ranges, width = 8.3, height = 9, dpi = 300)
+}
 
 # -----------------------------------------------------------------------------
 # 8) Figure B7: pairwise Spearman heatmap within Test 4 near-optimal ensemble

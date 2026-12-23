@@ -31,7 +31,14 @@ calibration_root <- "C:/Netlogo/Calibracion"
 # Output directory for the corrected candidate-level sensitivity diagnostics.
 out_dir <- "C:/Netlogo/Compilacion/Corrected_candidate_level_sensitivity"
 
+# Optional arguments: calibration input directory, output directory.
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) >= 1) calibration_root <- args[1]
+if (length(args) >= 2) out_dir <- args[2]
+
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+appendix_dir <- file.path(out_dir, "Figures_AppendixB")
+dir.create(appendix_dir, showWarnings = FALSE, recursive = TRUE)
 
 # -------------------------------------------------------------------------
 # 2) Input files: one objectiveFunctionHistory per calibration test
@@ -52,6 +59,12 @@ files <- tibble::tribble(
                       "MySearchOutput.objectiveFunctionHistory.csv")
 )
 
+for (i in seq_len(nrow(files))) {
+  if (!file.exists(files$file[i])) {
+    files$file[i] <- file.path(calibration_root, paste0("Test", i), "MySearchOutput.objectiveFunctionHistory.csv")
+  }
+}
+
 # -------------------------------------------------------------------------
 # 3) Functions
 # -------------------------------------------------------------------------
@@ -68,10 +81,14 @@ param_candidates <- c(
   "maturity_age_years",
   "min_sup_for_reproduction",
   "dispersal_radius_m",
+  "kernel_decay",
   "management_reset_size",
   "a",
   "b_minus_a"
 )
+
+parameter_labels <- setNames(c("Resistance lower bound (a)", "Nominal rescaling width", "Growth resistance weight", "Establishment resistance weight", "Dispersal kernel decay (1/m)", "Maximum dispersal distance (m)", "Minimum reproductive age (years)", "Minimum reproductive surface (m²)", "Post-management recovery time (years)", "Post-management reset surface (m²)"),c("a", "b_minus_a", "r_weight_growth", "r_weight_estab", "kernel_decay", "dispersal_radius_m", "maturity_age_years", "min_sup_for_reproduction", "gamma_recovery", "management_reset_size"))
+parameter_groups <- setNames(c("Biotic resistance", "Biotic resistance", "Biotic resistance", "Biotic resistance", "Dispersal kernel", "Dispersal kernel", "Reproduction thresholds", "Reproduction thresholds", "Reset and recovery", "Reset and recovery"),c("a", "b_minus_a", "r_weight_growth", "r_weight_estab", "kernel_decay", "dispersal_radius_m", "maturity_age_years", "min_sup_for_reproduction", "gamma_recovery", "management_reset_size"))
 
 read_objective_history <- function(path, test_name) {
 
@@ -95,6 +112,7 @@ read_objective_history <- function(path, test_name) {
                               "min_sup_for_reproduction"))
   col_disp <- find_col(nms, c("dispersal_radius_m*", "dispersal-radius-m*",
                               "dispersal_radius_m"))
+  col_decay <- find_col(nms, c("kernel_decay*", "kernel_decay", "kernel-decay*", "kernel-decay"))
   col_mgmt <- find_col(nms, c("management_reset_size*", "management-reset-size*",
                               "management_reset_size"))
   col_a    <- find_col(nms, c("a*", "a"))
@@ -110,6 +128,8 @@ read_objective_history <- function(path, test_name) {
   if (!is.na(col_mat))  df <- df %>% rename(maturity_age_years = !!sym(col_mat))
   if (!is.na(col_mins)) df <- df %>% rename(min_sup_for_reproduction = !!sym(col_mins))
   if (!is.na(col_disp)) df <- df %>% rename(dispersal_radius_m = !!sym(col_disp))
+  if (!is.na(col_decay)) df <- df %>% rename(kernel_decay = !!sym(col_decay))
+  if (is.na(col_decay)) stop("Missing calibrated kernel_decay in ", path)
   if (!is.na(col_mgmt)) df <- df %>% rename(management_reset_size = !!sym(col_mgmt))
   if (!is.na(col_a))    df <- df %>% rename(a = !!sym(col_a))
   if (!is.na(col_bma))  df <- df %>% rename(b_minus_a = !!sym(col_bma))
@@ -209,18 +229,7 @@ cor_table <- df_param %>%
   ungroup() %>%
   mutate(
     abs_rho = abs(rho),
-    parameter_label = recode(
-      parameter,
-      r_weight_growth = "r_weight_growth",
-      r_weight_estab = "r_weight_estab",
-      gamma_recovery = "gamma_recovery",
-      maturity_age_years = "maturity_age_years",
-      min_sup_for_reproduction = "min_sup_for_reproduction",
-      dispersal_radius_m = "dispersal_radius_m",
-      management_reset_size = "management_reset_size",
-      a = "a",
-      b_minus_a = "b_minus_a"
-    )
+    parameter_label = unname(parameter_labels[parameter])
   )
 
 write_csv(
@@ -249,11 +258,12 @@ p_B4 <- ggplot(cor_plot, aes(x = abs_rho, y = parameter_label)) +
     name = "Sign of ρ"
   ) +
   facet_wrap(~ test, ncol = 2, scales = "free_y") +
+  scale_x_continuous(limits = c(0, 0.75), breaks = seq(0, .6, .2)) +
   scale_y_reordered() +
   labs(
     x = "Absolute Spearman rank correlation (|ρ|) with calibration error",
     y = "Parameter",
-    title = "Absolute Spearman rank correlations between calibrated parameters and calibration error"
+    title = NULL
   ) +
   theme_bw() +
   theme(
@@ -266,18 +276,18 @@ p_B4 <- ggplot(cor_plot, aes(x = abs_rho, y = parameter_label)) +
 p_B4
 
 ggsave(
-  file.path(out_dir, "Figure_B4_lollipop_spearman.png"),
+  file.path(appendix_dir, "Figure_B4_lollipop_spearman.png"),
   plot = p_B4,
-  width = 10,
-  height = 7,
+  width = 14,
+  height = 9,
   dpi = 300
 )
 
 ggsave(
-  file.path(out_dir, "Figure_B4_lollipop_spearman.pdf"),
+  file.path(appendix_dir, "Figure_B4_lollipop_spearman.pdf"),
   plot = p_B4,
-  width = 10,
-  height = 7
+  width = 14,
+  height = 9
 )
 
 # -------------------------------------------------------------------------
@@ -285,67 +295,28 @@ ggsave(
 # -------------------------------------------------------------------------
 cor_plot_test4 <- cor_table %>%
   filter(test == "Test 4", !is.na(rho)) %>%
-  mutate(
-    parameter_label = fct_reorder(parameter_label, abs_rho)
-  )
+  mutate(group = factor(unname(parameter_groups[parameter]), levels = c("Biotic resistance", "Dispersal kernel", "Reproduction thresholds", "Reset and recovery")),
+         parameter_label = factor(parameter_label, levels = rev(unname(parameter_labels))))
 
-p_Fig5 <- ggplot(
-  cor_plot_test4,
-  aes(x = abs_rho, y = parameter_label)
-) +
-  geom_segment(
-    aes(x = 0, xend = abs_rho,
-        y = parameter_label, yend = parameter_label)
-  ) +
+p_Fig5 <- ggplot(cor_plot_test4, aes(x = abs_rho, y = parameter_label)) +
+  geom_segment(aes(x = 0, xend = abs_rho, y = parameter_label, yend = parameter_label)) +
   geom_point(aes(shape = rho > 0), size = 2.8) +
-  scale_shape_manual(
-    values = c("TRUE" = 16, "FALSE" = 1),
-    labels = c("FALSE" = "negative", "TRUE" = "positive"),
-    name = "Sign of ρ"
-  ) +
-  labs(
-    x = "Absolute Spearman rank correlation (|ρ|) with calibration error",
-    y = "Parameter",
-    title = "Test 4: absolute Spearman rank correlations"
-  ) +
-  theme_bw() +
-  theme(
-    legend.position = "bottom",
-    plot.title = element_text(face = "bold")
-  )
+  scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
+                     labels = c("FALSE" = "negative", "TRUE" = "positive"), name = "Sign of ρ") +
+  facet_grid(group ~ ., scales = "free_y", space = "free_y", switch = "y") +
+  scale_x_continuous(limits = c(0, 0.75), breaks = seq(0, .6, .2)) +
+  labs(x = "Absolute Spearman rank correlation (|ρ|) with calibration error", y = NULL) +
+  theme_bw(base_size = 11) +
+  theme(legend.position = "bottom", strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, face = "bold", size = 9),
+        panel.grid.minor = element_blank())
+for (ext in c("png", "pdf")) {
+  for (stem in c("Figure_5_Test4_lollipop_spearman", "Figure_B4_Test_4_lollipop_spearman")) {
+    ggsave(file.path(out_dir, paste0(stem, ".", ext)), p_Fig5,
+           width = 9, height = 6.7, dpi = 300)
+  }
+}
 
-p_Fig5
-
-ggsave(
-  file.path(out_dir, "Figure_5_Test4_lollipop_spearman.png"),
-  plot = p_Fig5,
-  width = 7,
-  height = 5.5,
-  dpi = 300
-)
-
-ggsave(
-  file.path(out_dir, "Figure_5_Test4_lollipop_spearman.pdf"),
-  plot = p_Fig5,
-  width = 7,
-  height = 5.5
-)
-
-# Keep the historical filename 
-ggsave(
-  file.path(out_dir, "Figure_B4_Test_4_lollipop_spearman.png"),
-  plot = p_Fig5,
-  width = 7,
-  height = 5.5,
-  dpi = 300
-)
-
-ggsave(
-  file.path(out_dir, "Figure_B4_Test_4_lollipop_spearman.pdf"),
-  plot = p_Fig5,
-  width = 7,
-  height = 5.5
-)
 
 # -------------------------------------------------------------------------
 # 8) Figures B5.1-B5.4: scatterplots + LOESS, one page per test
@@ -376,28 +347,19 @@ make_scatter_page <- function(df_test, test_name) {
     ) %>%
     filter(is.finite(value), is.finite(fitness)) %>%
     mutate(
-      parameter = recode(
-        parameter,
-        r_weight_growth = "r_weight_growth",
-        r_weight_estab = "r_weight_estab",
-        gamma_recovery = "gamma_recovery",
-        maturity_age_years = "maturity_age_years",
-        min_sup_for_reproduction = "min_sup_for_reproduction",
-        dispersal_radius_m = "dispersal_radius_m",
-        management_reset_size = "management_reset_size",
-        a = "a",
-        b_minus_a = "b_minus_a"
-      )
+      parameter = factor(unname(parameter_labels[parameter]), levels = unname(parameter_labels))
     )
 
   ggplot(df_long, aes(x = value, y = fitness)) +
     geom_point(alpha = 0.35, size = 0.9) +
-    geom_smooth(method = "loess", se = FALSE, linewidth = 0.8) +
+    geom_smooth(method = "loess", formula = y ~ x, span = 0.75,
+                method.args = list(control = loess.control(surface = "direct")),
+                se = FALSE, linewidth = 0.8, n = 80) +
     facet_wrap(~ parameter, scales = "free_x", ncol = 3) +
     labs(
       x = "Parameter value",
       y = "Calibration error (NRMSEΔ)",
-      title = paste0("Calibration error versus parameter value: ", test_name)
+      title = test_name
     ) +
     theme_bw() +
     theme(
@@ -409,9 +371,9 @@ make_scatter_page <- function(df_test, test_name) {
 
 # Multipage PDF containing all four tests.
 pdf(
-  file.path(out_dir, "Figure_B5_scatter_loess_by_test.pdf"),
+  file.path(appendix_dir, "Figure_B5_scatter_loess_by_test.pdf"),
   width = 11,
-  height = 8.5
+  height = 10
 )
 
 for (tt in unique(df_param$test)) {
@@ -436,12 +398,12 @@ for (tt in unique(df_param$test)) {
 
   ggsave(
     file.path(
-      out_dir,
+      appendix_dir,
       paste0("Figure_B5_", safe_name, "_scatter_loess.png")
     ),
     plot = p_test,
     width = 11,
-    height = 8.5,
+    height = 10,
     dpi = 300
   )
 }
@@ -465,14 +427,23 @@ for (tt in names(test_to_panel)) {
 
   ggsave(
     file.path(
-      out_dir,
+      appendix_dir,
       paste0("Figure_", panel, "_scatter_loess.png")
     ),
     plot = p_test,
     width = 11,
-    height = 8.5,
+    height = 10,
     dpi = 300
   )
 }
 
 
+
+# Explicit numerical export retained in the working source-script version.
+write_csv(cor_table %>% filter(test == "Test 4") %>% arrange(desc(abs_rho)),
+          file.path(out_dir, "Figure5_Test4_spearman_values.csv"))
+for (tt in names(test_to_panel)) {
+  ggsave(file.path(appendix_dir, paste0("Figure_", test_to_panel[[tt]], "_scatter_loess.pdf")),
+         make_scatter_page(df_param %>% filter(test == tt), tt),
+         width = 11, height = 10)
+}
